@@ -1,0 +1,40 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+
+# Python virtual environments
+backend/venv/
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Local databases and backups
+*.sqlite3
+*.db
+
+# Uploaded evidence
+backend/media/
+media/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Logs and editor files
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+# Private investigation evidence
+backend/evidence/*.txt
+
+# Internal project reports - review before publishing
+TraceVault_*.txt
