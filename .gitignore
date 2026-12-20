@@ -38,3 +38,7 @@ backend/evidence/*.txt
 
 # Internal project reports - review before publishing
 TraceVault_*.txt
+# Local deployment backups
+deployment_backup/
+# Django collected static files
+backend/staticfiles/

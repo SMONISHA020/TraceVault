@@ -151,10 +151,12 @@ INSTALLED_APPS = [
     'reports',
     'rest_framework',
     'corsheaders',
+    'storages',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -187,12 +189,36 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+# Database
+# Local development uses SQLite.
+# Production uses Supabase PostgreSQL.
+
+if environment == "production":
+    import dj_database_url
+
+    database_url = os.environ.get("DATABASE_URL", "").strip()
+
+    if not database_url:
+        raise RuntimeError(
+            "Production requires DATABASE_URL"
+        )
+
+    DATABASES = {
+        "default": dj_database_url.parse(
+            database_url,
+            conn_max_age=int(os.environ.get("DB_CONN_MAX_AGE", "60")),
+            ssl_require=os.environ.get(
+                "DB_SSL_REQUIRE", "True"
+            ).lower() in {"true", "1", "yes"},
+        )
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
 
 
 # Password validation
@@ -226,8 +252,8 @@ USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
-
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
 
 # Email
@@ -270,11 +296,48 @@ SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = False
-SESSION_COOKIE_SECURE = False
-CSRF_COOKIE_SECURE = False
+SESSION_COOKIE_SECURE = environment == "production"
+CSRF_COOKIE_SECURE = environment == "production"
+SECURE_SSL_REDIRECT = environment == "production"
+SECURE_PROXY_SSL_HEADER = (
+    ("HTTP_X_FORWARDED_PROTO", "https")
+    if environment == "production"
+    else None
+)
+SECURE_HSTS_SECONDS = 31536000 if environment == "production" else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = environment == "production"
+SECURE_HSTS_PRELOAD = False
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
 MEDIA_ROOT = BASE_DIR / "media"
 MEDIA_URL = "/media/"
+# Evidence file storage
+USE_SUPABASE_STORAGE = os.environ.get(
+    "USE_SUPABASE_STORAGE", "False"
+).strip().lower() in {"true", "1", "yes"}
+
+if USE_SUPABASE_STORAGE:
+    STORAGES = {
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "access_key": os.environ["SUPABASE_S3_ACCESS_KEY_ID"],
+                "secret_key": os.environ["SUPABASE_S3_SECRET_ACCESS_KEY"],
+                "bucket_name": os.environ["SUPABASE_S3_BUCKET"],
+                "endpoint_url": os.environ["SUPABASE_S3_ENDPOINT_URL"],
+                "region_name": os.environ["SUPABASE_S3_REGION"],
+                "default_acl": None,
+                "querystring_auth": True,
+                "file_overwrite": False,
+                "addressing_style": "path",
+                "signature_version": "s3v4",
+            },
+        },
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+     },
+    }
 
 FILE_UPLOAD_MAX_MEMORY_SIZE = 25 * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = 25 * 1024 * 1024

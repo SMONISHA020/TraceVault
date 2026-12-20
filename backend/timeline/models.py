@@ -39,6 +39,7 @@ class TimelineEvent(models.Model):
         max_length=100,
         blank=True
     )
+    created_at = models.DateTimeField(auto_now_add=True)
     category = models.CharField(
         max_length=30,
         choices=CATEGORY_CHOICES,
